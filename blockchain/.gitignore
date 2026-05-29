@@ -1,0 +1,7 @@
+node_modules/
+cache/
+artifacts/
+gas-report.txt
+coverage/
+coverage.json
+.env

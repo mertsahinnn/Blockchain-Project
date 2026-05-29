@@ -1,0 +1,556 @@
+COM4532 Proposal Report
+Blockchain-Based Electronic Voting System
+Fatma Betül Özdemir
+21291111
+Mert Şahin
+21290280
+Ahmet Tuna Ergül
+21291112
+May 2026
+Abstract
+Electronic voting systems can reduce the operational cost of elections and make
+voting more accessible, but they also introduce serious concerns about trust, trans-
+parency, privacy, tamper resistance, and verifiability. Traditional electronic voting
+systems usually depend on centralized databases and election servers. If these
+central components are compromised, manipulated, misconfigured, or not audited
+properly, voters may not be able to independently verify whether the election pro-
+cess was executed correctly. This proposal presents a blockchain-based electronic
+voting system designed as a transparent, auditable, and tamper-resistant voting
+platform. The system uses smart contracts to manage election creation, voter eligi-
+bility, vote casting, and result publication. Sensitive identity verification is handled
+off-chain, while the core election logic and vote records are stored or committed
+on-chain. The proposed system aims to prevent double voting, increase public
+auditability, and provide a structured system for studying the advantages and lim-
+itations of blockchain in digital elections.
+Contents
+1 Introduction 3
+2 Problem Formulation 5
+2.1 Problem Definition . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+2.2 Stakeholders and Roles . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+2.3 System Interactions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+2.3.1 Election Setup . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+2.3.2 Voter Registration . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+12.3.3 Vote Casting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+2.3.4 Vote Verification . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+2.3.5 Result Publication . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+2.4 High-Level System Architecture . . . . . . . . . . . . . . . . . . . . . . . 7
+2.5 Security Concerns and Attack Vectors . . . . . . . . . . . . . . . . . . . . 8
+2.5.1 Double Voting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+2.5.2 Unauthorized Voting . . . . . . . . . . . . . . . . . . . . . . . . . 8
+2.5.3 Sybil Attack . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+2.5.4 Vote Privacy Leakage . . . . . . . . . . . . . . . . . . . . . . . . . 9
+2.5.5 Coercion and Vote Buying . . . . . . . . . . . . . . . . . . . . . . 9
+2.5.6 Smart Contract Bugs . . . . . . . . . . . . . . . . . . . . . . . . . 9
+2.5.7 Front-End and Wallet Attacks . . . . . . . . . . . . . . . . . . . . 9
+2.5.8 Denial-of-Service and Gas Costs . . . . . . . . . . . . . . . . . . . 10
+3 Proposed Method / Approach 10
+3.1 Overview of the Planned Solution . . . . . . . . . . . . . . . . . . . . . . 10
+3.2 Smart Contract Architecture . . . . . . . . . . . . . . . . . . . . . . . . . 10
+3.2.1 Main Data Structures . . . . . . . . . . . . . . . . . . . . . . . . 10
+3.2.2 Main Functions . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+3.2.3 Access Control . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+3.3 On-Chain and Off-Chain Components . . . . . . . . . . . . . . . . . . . . 11
+3.4 Technology Stack . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+3.5 Planned Workflow . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+3.6 Privacy-Aware Voting Extensions . . . . . . . . . . . . . . . . . . . . . . 13
+3.6.1 Commit-Reveal Voting . . . . . . . . . . . . . . . . . . . . . . . . 13
+3.6.2 Merkle Tree-Based Eligibility Verification . . . . . . . . . . . . . . 14
+3.6.3 Zero-Knowledge Proofs . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.6.4 Homomorphic Encryption and Mixnets . . . . . . . . . . . . . . . 14
+4 Evaluation Plan 14
+4.1 Functional Correctness . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+4.2 Security Evaluation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+4.3 Gas Efficiency . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+4.4 Baseline Comparison . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+4.5 Expected Outcomes . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+5 Conclusion 17
+21. Introduction
+Elections are one of the most important mechanisms of democratic governance. A voting
+system must satisfy several fundamental requirements at the same time: only eligible
+voters should be able to vote, every eligible voter should vote at most once, votes should
+be counted correctly, the privacy of voters should be protected, and the public should
+be able to trust the final result. In traditional paper-based elections, these requirements
+are achieved through physical polling stations, sealed ballot boxes, observers, voter lists,
+manual or machine-assisted counting, and legal procedures. Although these methods are
+widely used, they are often costly, time-consuming, and difficult to scale. They may also
+be inconvenient for citizens who live abroad, have disabilities, face mobility limitations,
+or cannot physically attend polling locations.
+Electronic voting, often called e-voting, has been proposed as a way to modernize
+elections. In an e-voting system, voters can cast their votes through electronic devices
+such as computers, voting machines, or mobile applications. Such systems can reduce
+the need for paper ballots, speed up vote counting, and improve accessibility. Internet
+voting systems may also allow voters to participate remotely. For example, Estonia has
+been one of the most well-known real-world examples of Internet voting, where digital
+identity infrastructure has been used to support remote voting in national elections.
+However, real-world adoption of e-voting remains controversial because election security
+is a high-stakes problem. A technical failure, cyberattack, insider manipulation, or lack
+of transparency can damage public confidence in the entire election.
+The central problem with many electronic voting systems is trust. A typical electronic
+voting architecture depends on centralized servers controlled by an election authority or
+a contracted technology provider. The voter usually cannot directly inspect the internal
+database, counting process, or system logs. Even if the system is operated honestly, the
+public may still question whether votes were modified, deleted, or counted incorrectly.
+Furthermore, if a central server is attacked, the attacker may be able to alter stored votes
+or disrupt the election. This creates a single point of failure. Traditional centralized
+e-voting systems therefore require very strong institutional trust, technical auditing, and
+operational security.
+Blockchain technology offers a different trust model. A blockchain is a distributed
+ledger maintained by a network of nodes. Once data is recorded and confirmed, it be-
+comes difficult to modify without detection. Smart contracts add programmable logic
+to this distributed ledger. Instead of relying only on a central server to enforce election
+rules, a smart contract can define and automatically execute rules such as election start
+time, election end time, candidate registration, voter eligibility, and prevention of double
+voting. The transparency of blockchain can also allow observers to verify that recorded
+transactions follow the election rules.
+3For this project, the real-world problem is the lack of transparent, tamper-resistant,
+and independently auditable digital voting infrastructure. The proposed solution is a
+blockchain-based electronic voting platform in which a smart contract manages the elec-
+tion process. The project will focus on a system rather than a national-scale deployment.
+The main goal is to show how blockchain can be used to improve integrity and auditabil-
+ity in a voting system, while also discussing its limitations, especially privacy, scalability,
+identity verification, coercion resistance, and transaction cost.
+Blockchain is suitable for this project because several properties of blockchain align
+with election requirements. First, immutability supports vote integrity because recorded
+votes or vote commitments cannot easily be altered after submission. Second, trans-
+parency supports auditability because the public can inspect the blockchain state and
+verify that votes were accepted according to predefined rules. Third, decentralization
+reduces reliance on a single centralized database. Fourth, smart contracts can automati-
+cally enforce election rules and reduce manual intervention. These properties do not solve
+every voting problem by themselves, but they provide a useful foundation for building a
+more verifiable election system.
+At the same time, it is important to avoid unrealistic claims. Blockchain does not
+automaticallymakeanelectionsecure. Ifvoteridentityverificationisweak, attackersmay
+create fake voters. If votes are stored publicly without privacy protection, voter secrecy
+may be violated. If the user device is infected with malware, the vote may be changed
+before it reaches the blockchain. If voters can prove how they voted, coercion and vote
+buying become serious risks. Therefore, this proposal treats blockchain as one component
+ofabroadervotingarchitecture, notasacompletesolutionbyitself. Theproposedsystem
+separates identity verification from vote recording: identity verification is handled off-
+chain, while the smart contract handles election logic and public auditability.
+The expected output of the project is a working system consisting of a smart contract,
+a web interface, and a testing/evaluation environment. The system will allow an admin-
+istrator to create an election, register eligible voters, allow voters to cast one vote, and
+publish final results. The system will be evaluated based on functional correctness, se-
+curity considerations, prevention of double voting, transparency, and gas efficiency. The
+project will also include a discussion of limitations and possible future improvements such
+as zero-knowledge proofs, 4-reveal voting, anonymous credentials, and layer-2 blockchain
+networks.
+42. Problem Formulation
+2.1. Problem Definition
+The problem addressed in this project can be defined as follows: design and develop an
+electronic voting system that allows eligible voters to cast votes digitally while improving
+transparency, tamper resistance, and verifiability through blockchain technology. The
+system should ensure that election rules are enforced consistently and that voters cannot
+vote more than once. It should also allow observers to verify the election process without
+requiring full trust in a single centralized database.
+Formally, letV={v 1, v2, ..., vn}be the set of eligible voters and letC={c1, c2, ..., cm}
+be the set of candidates or options. Each eligible votervi may cast at most one valid vote
+for one candidatecj. The system should produce a final tallyT={t1, t2, ..., tm}, wheretj
+represents the number of valid votes received by candidatecj. The system should satisfy
+the following core properties:
+•Eligibility:only approved voters can cast a vote.
+•Uniqueness:each approved voter can cast at most one vote.
+•Integrity:accepted votes cannot be modified or deleted without detection.
+•Transparency:election rules and vote counting logic can be inspected.
+•Verifiability:observers can verify that the tally follows from accepted votes or vote
+commitments.
+•Privacy:the system should avoid publicly linking a voter identity to a selected
+candidate.
+•Availability:the system should remain usable during the voting period.
+The project will primarily focus on eligibility, uniqueness, integrity, transparency, and
+basic verifiability. Full privacy-preserving and coercion-resistant voting is more complex
+and may require cryptographic protocols such as zero-knowledge proofs, mixnets, homo-
+morphic encryption, or anonymous credentials. These techniques will be discussed as
+future improvements.
+2.2. Stakeholders and Roles
+The proposed system includes several stakeholders and roles:
+5Role Description
+Election Authority /
+Admin
+Creates the election, defines candidates, sets voting start
+and end times, and registers eligible voters. In a real de-
+ployment, this role would be controlled by an official elec-
+tion commission rather than a single person.
+Voter Aneligibleparticipantwhohaspassedidentityverification
+and is allowed to cast one vote during the election period.
+Smart Contract Theon-chainprogramthatstoreselectionparameters, val-
+idates voting rules, prevents double voting, records vote
+data or vote commitments, and calculates results.
+Blockchain Network /
+Validators
+The distributed infrastructure that executes transactions,
+maintains consensus, and stores the blockchain state.
+Observer / Auditor A person, organization, or public participant who checks
+whether the contract logic and election records are consis-
+tent with the announced rules.
+Front-End Applica-
+tion
+The user interface used by voters and administrators to
+interact with the smart contract.
+Off-Chain Identity
+Service
+A component responsible for verifying real-world voter
+identity before allowing a wallet address to be registered
+as eligible.
+2.3. System Interactions
+The system interactions can be divided into five main phases: election setup, voter reg-
+istration, vote casting, vote verification, and result publication.
+2.3.1 Election Setup
+The election authority deploys the smart contract or creates a new election instance.
+During this phase, the authority defines the election name, candidate list, start time, end
+time, and basic election rules. Once the election is deployed, these parameters should not
+be changed arbitrarily. If changes are necessary, they should be logged transparently or
+prevented by the contract design.
+62.3.2 Voter Registration
+Before the voting phase begins, voters are verified through an off-chain identity process.
+After verification, the election authority whitelists each voter’s blockchain wallet address
+in the smart contract. This means that only registered addresses can call the voting
+function. The system will use wallet addresses to represent eligible voters, but an ad-
+vanced system would need stronger identity management to prevent fake registrations
+and protect privacy.
+2.3.3 Vote Casting
+During the voting period, a registered voter connects to the front-end application using a
+blockchain wallet. The voter selects a candidate and submits a transaction to the smart
+contract. The smart contract checks whether the election is active, whether the sender is
+registered, whether the sender has already voted, and whether the selected candidate is
+valid. If all checks pass, the vote is accepted and the voter is marked as having voted.
+In the basic prototype, the vote may be stored as a direct candidate selection to
+simplify implementation and evaluation. However, this has privacy limitations because
+blockchain data is public. A more advanced version can use a commit-reveal mechanism,
+encrypted votes, or zero-knowledge proofs to reduce the link between voter and choice.
+2.3.4 Vote Verification
+Observers can inspect the smart contract state and transaction history to verify that
+only registered voters voted and that each registered voter voted at most once. If the
+system uses direct vote storage, tally verification is straightforward. If the system uses
+vote commitments, observers verify commitments first and final revealed votes later. This
+project will explain both the simple direct-vote prototype and the more privacy-aware
+commit-reveal extension as a possible enhancement.
+2.3.5 Result Publication
+After the election deadline, the smart contract provides the final vote counts. The re-
+sult should be available publicly through the front-end interface and directly from the
+blockchain. Since the counting logic is implemented in the smart contract, the final result
+is reproducible from the contract state.
+2.4. High-Level System Architecture
+Figure 1 shows the planned high-level architecture of the proposed system.
+7Voter
+Wallet
+Web Front-End
+React / Web3
+Smart Contract
+Voting Logic
+Election
+Authority
+Admin Panel
+Off-Chain
+Identity
+Verification
+Blockchain
+Network
+Testnet / Local
+Observer
+/ Auditor
+Public Ver-
+ification
+Figure 1: High-level architecture of the blockchain-based e-voting system.
+2.5. Security Concerns and Attack Vectors
+Voting systems are security-critical. The proposed system must consider both blockchain-
+specific and general e-voting risks.
+2.5.1 Double Voting
+A voter may attempt to vote more than once. The smart contract prevents this by
+maintaining a mapping from voter address to voting status. Once a vote is accepted, the
+voter address is marked as voted, and future voting attempts from the same address are
+rejected.
+2.5.2 Unauthorized Voting
+An attacker may attempt to vote without being eligible. The system prevents this using a
+whitelist of registered voter addresses. Only addresses approved by the election authority
+after identity verification can vote.
+82.5.3 Sybil Attack
+In a blockchain environment, creating multiple wallet addresses is easy. If voter eligibility
+were based only on wallet addresses, a malicious user could create many wallets and cast
+manyvotes. Therefore, walletregistrationmustbelinkedtooff-chainidentityverification.
+The blockchain layer cannot solve real-world identity by itself.
+2.5.4 Vote Privacy Leakage
+Public blockchains expose transaction data. If the system directly stores the selected
+candidate together with the voter address, voter privacy is weakened. For a classroom
+prototype, this may be acceptable for demonstration, but the proposal acknowledges
+that a real election requires stronger privacy mechanisms. Possible improvements in-
+clude encrypted votes, commit-reveal schemes, zero-knowledge proofs, ring signatures, or
+anonymous credentials.
+2.5.5 Coercion and Vote Buying
+If voters can prove how they voted, they may be pressured or paid to vote for a specific
+candidate. Blockchain transparency can make this problem worse, because public trans-
+action records may reveal links between voter addresses and vote choices if the system is
+not carefully designed.
+To reduce this risk, the proposed system should avoid giving voters a transferable
+receipt that proves their vote choice. Full coercion resistance may require advanced
+techniques such as receipt-free voting, anonymous credentials, zero-knowledge proofs,
+mixnets, homomorphic encryption, or re-voting mechanisms. These techniques aim to let
+voters verify that their vote was recorded without allowing them to prove their choice to
+another person.
+2.5.6 Smart Contract Bugs
+Errors in smart contract code can create permanent vulnerabilities. Since deployed smart
+contracts can be difficult to modify, the contract must be tested carefully. Unit tests
+will check registration, vote casting, invalid votes, double voting, access control, time
+restrictions, and result calculation.
+2.5.7 Front-End and Wallet Attacks
+Even if the smart contract is correct, the front-end application or user device may be
+compromised. A malicious interface could show one candidate but submit another can-
+didate to the blockchain. To reduce this risk, voters should be able to review transaction
+details before signing, and the contract address/source code should be publicly verifiable.
+92.5.8 Denial-of-Service and Gas Costs
+A public blockchain may experience congestion, high transaction fees, or denial-of-service
+attempts. For this reason, a system can be tested on a local blockchain or testnet, while
+future work may consider layer-2 networks or permissioned blockchain environments to
+reduce cost and increase throughput.
+3. Proposed Method / Approach
+3.1. Overview of the Planned Solution
+The proposed solution is a blockchain-based voting platform implemented as a smart
+contract with a web interface. The smart contract will act as the trusted execution
+layer for election rules. The front-end application will allow users to interact with the
+contract in a user-friendly way. The system will use off-chain identity verification for
+voter registration and on-chain logic for vote casting and tallying.
+The project will be designed with the following main components:
+•Smart Contract Layer:Implements election rules, access control, voter registra-
+tion, vote casting, and result calculation.
+•Blockchain Layer:Development will primarily use a local Ethereum-compatible
+network, such as Hardhat Network, for implementation, testing, and gas measure-
+ment. If time allows, the system may also be deployed to an Ethereum testnet for
+demonstration purposes.
+•Front-End Layer:Provides voter and admin interfaces for registration status,
+candidate list, vote submission, and result display.
+•Off-Chain Identity Layer:Represents the external identity verification process
+required before a wallet can be whitelisted.
+•Testing and Evaluation Layer:Includes automated tests and measurements for
+correctness, security assumptions, and gas usage.
+3.2. Smart Contract Architecture
+The smart contract will include the following data structures and functions.
+3.2.1 Main Data Structures
+•admin: address of the election authority.
+10•electionName: name or description of the election.
+•startTimeandendTime: timestamps defining the voting period.
+•candidates: list of candidates or voting options.
+•isRegistered[address]: mapping that checks whether an address is eligible to
+vote.
+•hasVoted[address]: mapping that checks whether an address has already voted.
+•voteCounts[candidateId]: mapping or array that stores the number of votes per
+candidate.
+3.2.2 Main Functions
+•addCandidate(name): allows the admin to add candidates before the election starts.
+•registerVoter(address): allows the admin to register an eligible voter.
+•vote(candidateId): allows a registered voter to cast one vote during the voting
+period.
+•getCandidate(candidateId): returns candidate information.
+•getResults(): returns final or current vote counts.
+•hasElectionEnded(): checks whether the election period has ended.
+3.2.3 Access Control
+Only the admin should be able to register voters and manage candidates. Voters should
+onlybeabletocallthevotingfunction. ThecontractwillusemodifierssuchasonlyAdmin,
+onlyDuringVoting, andonlyRegisteredVoterto enforce these restrictions.
+3.3. On-Chain and Off-Chain Components
+A key design decision is what should be placed on-chain and what should remain off-
+chain. Storing everything on-chain is not practical or privacy-friendly. Therefore, the
+proposed design separates responsibilities as shown in Table 2.
+11Component Location
+Election rules On-chain smart contract
+Candidate list On-chain, if public
+Voter eligibility status On-chain whitelist using wallet addresses
+Real-world identity docu-
+ments
+Off-chain only
+Vote transaction record On-chain
+Detailed user interface Off-chain web application
+Audit and testing scripts Off-chain
+Table 2: On-chain and off-chain separation.
+This separation reduces privacy risks and blockchain storage cost. The blockchain is
+used for the minimum critical logic that benefits from immutability and public auditabil-
+ity.
+3.4. Technology Stack
+The planned technology stack is:
+•Solidity:for implementing Ethereum-compatible smart contracts.
+•Hardhat:for compiling, testing, debugging, and deploying smart contracts.
+•JavaScript / TypeScript:for test scripts and front-end integration.
+•React:for building a web interface.
+•ethers.js or web3.js:for connecting the front-end to the smart contract.
+•MetaMask:for wallet-based transaction signing during prototype testing.
+•Local Hardhat Network or Ethereum Testnet:for deployment and evaluation
+without using real funds.
+3.5. Planned Workflow
+The project will follow this development workflow:
+121. Analyze requirements and define the election model.
+2. Design the smart contract data structures and functions.
+3. Implement the smart contract in Solidity.
+4. Write unit tests for all core voting scenarios.
+5. Deploy the contract to a local blockchain network.
+6. Build a front-end interface.
+7. Connect the front-end to the deployed smart contract.
+8. Test the full election flow with multiple sample voters.
+9. Measure gas costs for registration, voting, and result retrieval.
+10. Analyze security limitations and document future improvements.
+3.6. Privacy-Aware Voting Extensions
+The basic voting design may store direct candidate selections on-chain for simplicity.
+However, this creates privacy concerns because blockchain transactions are generally pub-
+lic and may reveal links between voter addresses and vote choices. To address this issue,
+several privacy-aware methods can be considered.
+3.6.1 Commit-Reveal Voting
+Commit-reveal voting is the most practical privacy-aware extension for this project. In
+the commit phase, the voter submits a cryptographic commitment instead of the selected
+candidate directly. The commitment is generated by hashing the candidate identifier
+together with a random secret value and the voter address:
+commitment=H(candidateId, secret, voterAddress)
+Intherevealphase, thevotersubmitstheoriginalcandidateidentifierandsecretvalue.
+The smart contract recomputes the hash and compares it with the previously submitted
+commitment. If the values match, the vote is counted. This prevents immediate public
+visibility of votes during the voting period, but it does not provide full anonymity after
+the reveal phase.
+133.6.2 Merkle Tree-Based Eligibility Verification
+A Merkle tree can be used to represent the eligible voter list more efficiently and with
+better privacy than storing all voter records directly on-chain. Instead of storing every
+eligible voter address in the smart contract, the election authority can compute a Merkle
+root from the list of eligible voters and store only this root on-chain. During voting, a
+voter submits a Merkle proof to show that their address belongs to the eligible voter list.
+This approach reduces on-chain storage and makes voter eligibility verification more
+scalable. However, if wallet addresses are used directly as leaves, the system may still
+allow address-based tracking. Therefore, additional privacy techniques may be required
+for stronger anonymity.
+3.6.3 Zero-Knowledge Proofs
+Zero-knowledge proofs can allow a voter to prove that they are eligible to vote or that
+their vote is valid without revealing unnecessary information. For example, a voter could
+prove membership in an eligible voter set without revealing their identity. This provides
+strongerprivacythanasimplewhitelist-basedsystem. However, implementingacomplete
+ZKP-based voting protocol requires additional tools and cryptographic circuits, which are
+beyond the scope of the initial project implementation.
+3.6.4 Homomorphic Encryption and Mixnets
+Homomorphic encryption can allow encrypted votes to be counted without decrypting
+each individual vote. Mixnets can shuffle encrypted ballots to break the link between
+voters and votes. Both techniques are useful for stronger privacy-preserving voting sys-
+tems, but they introduce significant implementation complexity and computational cost.
+Therefore, they are considered future research directions rather than core implementation
+components.
+Among these methods, commit-reveal voting is selected as the most feasible privacy-
+aware extension for the project, while Merkle tree-based eligibility verification may be
+considered as an additional improvement if time allows.
+4. Evaluation Plan
+The evaluation will focus on functional correctness, security considerations, gas efficiency,
+and usability of the project.
+144.1. Functional Correctness
+The first evaluation goal is to verify that the system behaves according to the specified
+rules. The following test cases will be implemented:
+•Admin can create or configure an election.
+•Admin can register eligible voter addresses.
+•Non-admin users cannot register voters.
+•Registered voters can cast one valid vote.
+•Unregistered addresses cannot vote.
+•A voter cannot vote twice.
+•Voting is rejected before the start time.
+•Voting is rejected after the end time.
+•Invalid candidate IDs are rejected.
+•Final results match the accepted votes.
+Automated tests will be written using Hardhat. Each test will execute a specific
+scenario and check whether the smart contract state is correct after the transaction.
+4.2. Security Evaluation
+The security evaluation will be based on threat analysis and negative test cases. The
+project will test common attack attempts such as unauthorized registration, double vot-
+ing, invalid candidate selection, and voting outside the allowed period. The proposal will
+also discuss risks that cannot be fully solved by the project, such as compromised user
+devices, coercion, identity fraud, blockchain congestion, and privacy leakage.
+4.3. Gas Efficiency
+Gas usage is important because blockchain transactions have execution costs. The project
+will measure the gas cost of key operations:
+•Deploying the voting smart contract.
+•Registering a voter.
+•Adding a candidate.
+15•Casting a vote.
+•Reading or calculating results.
+The results will be presented in a table. If some functions are expensive, possible
+optimizations will be discussed, such as using arrays efficiently, minimizing storage writes,
+batching voter registration, or using events for logging.
+4.4. Baseline Comparison
+The proposed system will be compared conceptually with a centralized database-based
+e-voting system. The comparison will focus on transparency, tamper resistance, au-
+ditability, operational complexity, privacy, and performance. A centralized database is
+usually faster and cheaper, but it requires stronger trust in the database administra-
+tor. A blockchain-based design improves public auditability and tamper resistance but
+introduces cost, scalability, and privacy challenges.
+Criterion Centralized E-Voting Blockchain-Based E-
+Voting
+Vote integrity Depends on server secu-
+rity and audits
+Supported by immutable
+ledger
+Transparency Limited unless logs are
+published
+Higherduetopubliccon-
+tract/state
+Single point of failure Central server risk Reduced through dis-
+tributed ledger
+Performance Usually high Depends on blockchain
+throughput
+Cost Lower infrastructure
+transaction cost
+Gas or network cost may
+apply
+Privacy Easier to hide database
+contents
+Requires careful crypto-
+graphic design
+Auditability Requires trusted audi-
+tors
+Public verification is eas-
+ier
+Table 3: Conceptual comparison between centralized and blockchain-based e-voting.
+164.5. Expected Outcomes
+The expected outcome is a functional project that demonstrates how blockchain can be
+used to enforce voting rules and improve auditability. The project is expected to show
+that smart contracts can prevent simple attacks such as double voting and unauthorized
+voting. Itisalsoexpectedtoshowthatblockchain-basedvotinghasimportantlimitations,
+especially related to privacy, identity management, scalability, and coercion resistance.
+Therefore, the final evaluation will present both the strengths and weaknesses of the
+proposed approach.
+5. Conclusion
+This proposal presented a blockchain-based electronic voting system designed to improve
+transparency, tamper resistance, and verifiability in digital elections. The project ad-
+dresses the trust limitations of centralized e-voting systems by using a smart contract to
+enforce election rules and record voting activity on a distributed ledger. The proposed
+system includes voter registration, candidate management, vote casting, double-voting
+prevention, and result publication. It also separates off-chain identity verification from
+on-chain election logic to reduce privacy and storage issues.
+The project will be implemented using Solidity, Hardhat, and a web interface. The
+evaluation will test functional correctness, security-related scenarios, and gas efficiency.
+Although blockchain can improve integrity and auditability, the proposal acknowledges
+that real-world voting requires additional mechanisms for privacy, coercion resistance,
+secure identity verification, and usability. As a result, this project will not claim to solve
+all election security problems. Instead, it will demonstrate a practical and educational
+blockchain-based voting architecture and critically analyze where blockchain helps and
+where further research is needed.
+17References
+[1] U. Jafar, M. J. A. Aziz, and Z. Shukur, “Blockchain for Electronic Voting System—
+Review and Open Research Challenges,”Sensors, vol. 21, no. 17, 2021. Available:
+https://pmc.ncbi.nlm.nih.gov/articles/PMC8434614/
+[2] S. Park, M. Specter, N. Narula, and R. L. Rivest, “Going from Bad to Worse:
+From Internet Voting to Blockchain Voting,”Journal of Cybersecurity, vol. 7,
+no. 1, 2021. Available:https://academic.oup.com/cybersecurity/article/7/1/
+tyaa025/6137886
+[3] Ethereum.org, “Introduction to Smart Contracts,” 2026. Available:https://
+ethereum.org/developers/docs/smart-contracts/
+[4] Solidity Documentation, “Solidity Language Documentation,” 2026. Available:
+https://docs.soliditylang.org/
+[5] Hardhat, “Getting Started with Hardhat 3,” 2025. Available:https://hardhat.org/
+docs/getting-started
+[6] P. Ehin, M. Solvak, J. Willemson, and P. Vinkel, “Internet Voting in Estonia 2005–
+2019: Evidence from Eleven Elections,”Government Information Quarterly, vol. 39,
+no. 4, 2022. Available:https://doi.org/10.1016/j.giq.2022.101718
+[7] H. Jonker, S. Mauw, and J. Pang, “Privacy and Verifiability in Voting Systems:
+Methods, Developments and Trends,”Computer Science Review, vol. 10, pp. 1–30,
+2013. Available:https://doi.org/10.1016/j.cosrev.2013.08.002
+[8] Tanwar, S., Gupta, N., Kumar, P. et al. Retraction Note: Implementation of
+blockchain-based e-voting system. Multimed Tools Appl 85, 387 (2026). Available:
+https://doi.org/10.1007/s11042-026-21613-y
+[9] Dong S, Abbas K, Li M, Kamruzzaman J. 2023. Blockchain technology and appli-
+cation: an overview. PeerJ Computer Science 9:e1705 Available:https://doi.org/
+10.7717/peerj-cs.1705
+[10] S. Al-Maaitah, M. Qatawneh, ve A. Quzmar, "E-Voting System Based on Blockchain
+Technology: A Survey," 2021 International Conference on Information Technology
+(ICIT), 2021 Available:https://doi.org/10.1109/ICIT52682.2021.9491734
+[11] A. Benny, A. A. Kumar, A. Basit, B. Cherian, ve A. Kharat, "Blockchain based
+E-voting System." Available:https://ssrn.com/abstract=3648870
+18
