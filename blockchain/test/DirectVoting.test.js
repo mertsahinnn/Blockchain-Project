@@ -21,6 +21,8 @@ describe("DirectVoting", function () {
     await voting.addCandidate("Aday A");
     await voting.addCandidate("Aday B");
     await voting.addCandidate("Aday C");
+    // Aday listesini kilitle (lockCandidates)
+    await voting.lockCandidates();
 
     // Seçmen kaydı
     await voting.registerVoter(voter1.address);
@@ -65,8 +67,11 @@ describe("DirectVoting", function () {
     });
 
     it("Boş aday ismi reddedilmeli", async function () {
-      const { voting } = await loadFixture(deployFixture);
-      await expect(voting.addCandidate("")).to.be.revertedWith(
+      // Fixture'da adaylar kilitli olduğu için fresh bir kontrat kullanıyoruz
+      const DirectVoting = await ethers.getContractFactory("DirectVoting");
+      const fresh = await DirectVoting.deploy("Bos Aday Test", 3600);
+      await fresh.waitForDeployment();
+      await expect(fresh.addCandidate("")).to.be.revertedWith(
         "Aday ismi bos olamaz"
       );
     });
@@ -195,6 +200,169 @@ describe("DirectVoting", function () {
       expect(results[0].voteCount).to.equal(2n);
       expect(results[1].voteCount).to.equal(0n);
       expect(results[2].voteCount).to.equal(1n);
+    });
+  });
+
+  // ─── Aday Kilitleme Testleri ────────────────────────────────────────────
+
+  describe("Aday Kilitleme (lockCandidates)", function () {
+    it("lockCandidates öncesi aday eklenebilmeli", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      // Fixture'da zaten 3 aday eklendi ve kilitlendi
+      expect(await voting.getCandidateCount()).to.equal(3n);
+    });
+
+    it("lockCandidates sonrası aday eklenememeli", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      // candidatesLocked = true (fixture'da lockCandidates çağrıldı)
+      await expect(
+        voting.addCandidate("Gec Kalan Aday")
+      ).to.be.revertedWith("Adaylar kilitlendi, artik aday eklenemez");
+    });
+
+    it("Boş liste ile lockCandidates reddedilmeli", async function () {
+      const [admin] = await ethers.getSigners();
+      const DirectVoting = await ethers.getContractFactory("DirectVoting");
+      const fresh = await DirectVoting.deploy("Lock Test", 3600);
+      await fresh.waitForDeployment();
+      await expect(fresh.lockCandidates()).to.be.revertedWith(
+        "Kilitleme icin en az bir aday gerekli"
+      );
+    });
+
+    it("lockCandidates CandidatesLocked event yayınlamalı", async function () {
+      const [admin] = await ethers.getSigners();
+      const DirectVoting = await ethers.getContractFactory("DirectVoting");
+      const fresh = await DirectVoting.deploy("Lock Event Test", 3600);
+      await fresh.waitForDeployment();
+      await fresh.addCandidate("Test Aday");
+      await expect(fresh.lockCandidates()).to.emit(fresh, "CandidatesLocked");
+    });
+
+    it("lockCandidates iki kez çağırılamaz", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      await expect(voting.lockCandidates()).to.be.revertedWith(
+        "Adaylar zaten kilitli"
+      );
+    });
+  });
+
+  // ─── Toplu Seçmen Kaydı Testleri ──────────────────────────────────
+
+  describe("Toplu Seçmen Kaydı (batchRegisterVoters)", function () {
+    async function freshDeploy() {
+      const [admin, v1, v2, v3, v4, nonVoter] = await ethers.getSigners();
+      const DirectVoting = await ethers.getContractFactory("DirectVoting");
+      const voting = await DirectVoting.deploy("Batch Test Secimi", 3600);
+      await voting.waitForDeployment();
+      return { voting, admin, v1, v2, v3, v4, nonVoter };
+    }
+
+    it("Toplu kayıt ile birden fazla seçmen kaydedilmeli", async function () {
+      const { voting, v1, v2, v3 } = await loadFixture(freshDeploy);
+      await voting.batchRegisterVoters([v1.address, v2.address, v3.address]);
+      expect(await voting.isRegistered(v1.address)).to.be.true;
+      expect(await voting.isRegistered(v2.address)).to.be.true;
+      expect(await voting.isRegistered(v3.address)).to.be.true;
+    });
+
+    it("Toplu kayıt sonrası totalVoters doğru olmalı", async function () {
+      const { voting, v1, v2, v3, v4 } = await loadFixture(freshDeploy);
+      await voting.batchRegisterVoters([v1.address, v2.address, v3.address, v4.address]);
+      expect(await voting.totalVoters()).to.equal(4n);
+    });
+
+    it("Toplu kayıt VotersBatchRegistered event yayınlamalı", async function () {
+      const { voting, v1, v2 } = await loadFixture(freshDeploy);
+      await expect(voting.batchRegisterVoters([v1.address, v2.address]))
+        .to.emit(voting, "VotersBatchRegistered")
+        .withArgs(2);
+    });
+
+    it("Toplu kayıtta zaten kayıtlı adres atlanmalı (duplicate-safe)", async function () {
+      const { voting, v1, v2 } = await loadFixture(freshDeploy);
+      await voting.registerVoter(v1.address);
+      // v1 zaten kayıtlı — tekrar sayılmamalı
+      await voting.batchRegisterVoters([v1.address, v2.address]);
+      expect(await voting.totalVoters()).to.equal(2n); // v1 + v2
+    });
+
+    it("Boş dizi ile toplu kayıt reddedilmeli", async function () {
+      const { voting } = await loadFixture(freshDeploy);
+      await expect(voting.batchRegisterVoters([])).to.be.revertedWith(
+        "En az bir adres gerekli"
+      );
+    });
+
+    it("Admin olmayan kullanıcı batchRegisterVoters çağıramamalı", async function () {
+      const { voting, v1, v2 } = await loadFixture(freshDeploy);
+      await expect(
+        voting.connect(v1).batchRegisterVoters([v2.address])
+      ).to.be.revertedWith("Yalnizca yonetici bu islemi yapabilir");
+    });
+  });
+
+  // ─── getWinner & finalizeElection Testleri ─────────────────────────
+
+  describe("Kazanan Belirleme (getWinner & finalizeElection)", function () {
+    it("getWinner doğru kazananı döndürmeli", async function () {
+      const { voting, voter1, voter2, voter3 } = await loadFixture(deployFixture);
+      // Aday A: 2 oy, Aday B: 1 oy, Aday C: 0 oy
+      await voting.connect(voter1).vote(0);
+      await voting.connect(voter2).vote(0);
+      await voting.connect(voter3).vote(1);
+
+      const [winnerId, winnerName, winnerVotes] = await voting.getWinner();
+      expect(winnerId).to.equal(0n);
+      expect(winnerName).to.equal("Aday A");
+      expect(winnerVotes).to.equal(2n);
+    });
+
+    it("Beraberlikte düşük ID'li aday kazanmalı", async function () {
+      const { voting, voter1, voter2 } = await loadFixture(deployFixture);
+      // Aday A: 1 oy, Aday B: 1 oy → Aday A (ID=0) kazanır
+      await voting.connect(voter1).vote(0);
+      await voting.connect(voter2).vote(1);
+
+      const [winnerId, , winnerVotes] = await voting.getWinner();
+      expect(winnerId).to.equal(0n);
+      expect(winnerVotes).to.equal(1n);
+    });
+
+    it("Hiç oy yokken getWinner 0 oy ile ilk adayı döndürmeli", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      const [winnerId, , winnerVotes] = await voting.getWinner();
+      expect(winnerId).to.equal(0n);
+      expect(winnerVotes).to.equal(0n);
+    });
+
+    it("finalizeElection seçim bitmeden çağrılamaz", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      await expect(voting.finalizeElection()).to.be.revertedWith(
+        "Secim henuz bitmedi"
+      );
+    });
+
+    it("finalizeElection seçim bitince ElectionFinalized event yayınlamalı", async function () {
+      const { voting, voter1, voter2, voter3, DURATION } =
+        await loadFixture(deployFixture);
+      await voting.connect(voter1).vote(2); // Aday C: 1 oy
+      await voting.connect(voter2).vote(2); // Aday C: 2 oy
+      await voting.connect(voter3).vote(0); // Aday A: 1 oy
+
+      await time.increase(DURATION + 1);
+
+      await expect(voting.finalizeElection())
+        .to.emit(voting, "ElectionFinalized")
+        .withArgs(2n, "Aday C", 2n);
+    });
+
+    it("finalizeElection admin olmayan kullanıcı çağıramamalı", async function () {
+      const { voting, voter1, DURATION } = await loadFixture(deployFixture);
+      await time.increase(DURATION + 1);
+      await expect(
+        voting.connect(voter1).finalizeElection()
+      ).to.be.revertedWith("Yalnizca yonetici bu islemi yapabilir");
     });
   });
 });

@@ -40,6 +40,8 @@ describe("CommitRevealVoting", function () {
     // Adaylar ekle
     await voting.addCandidate("Aday X");
     await voting.addCandidate("Aday Y");
+    // Aday listesini kilitle
+    await voting.lockCandidates();
 
     // Seçmen kaydı
     await voting.registerVoter(voter1.address);
@@ -370,6 +372,112 @@ describe("CommitRevealVoting", function () {
     it("Aday sayısı doğru olmalı", async function () {
       const { voting } = await loadFixture(deployFixture);
       expect(await voting.getCandidateCount()).to.equal(2n);
+    });
+  });
+
+  // ─── Aday Kilitleme Testleri ────────────────────────────────────────────
+
+  describe("Aday Kilitleme (lockCandidates)", function () {
+    it("lockCandidates sonrası aday eklenememeli", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      await expect(
+        voting.addCandidate("Gec Kalan Aday")
+      ).to.be.revertedWith("Adaylar kilitlendi, artik aday eklenemez");
+    });
+
+    it("lockCandidates CandidatesLocked event yayınlamalı", async function () {
+      const [admin] = await ethers.getSigners();
+      const CommitRevealVoting = await ethers.getContractFactory("CommitRevealVoting");
+      const fresh = await CommitRevealVoting.deploy("Lock Test", 3600, 3600);
+      await fresh.waitForDeployment();
+      await fresh.addCandidate("Test Aday");
+      await expect(fresh.lockCandidates()).to.emit(fresh, "CandidatesLocked");
+    });
+  });
+
+  // ─── Toplu Seçmen Kaydı Testleri ──────────────────────────────────
+
+  describe("Toplu Seçmen Kaydı (batchRegisterVoters)", function () {
+    async function freshDeploy() {
+      const [admin, v1, v2, v3, v4] = await ethers.getSigners();
+      const CommitRevealVoting = await ethers.getContractFactory("CommitRevealVoting");
+      const voting = await CommitRevealVoting.deploy("Batch CR Test", 3600, 3600);
+      await voting.waitForDeployment();
+      return { voting, admin, v1, v2, v3, v4 };
+    }
+
+    it("Toplu kayıt ile birden fazla seçmen kaydedilmeli", async function () {
+      const { voting, v1, v2, v3 } = await loadFixture(freshDeploy);
+      await voting.batchRegisterVoters([v1.address, v2.address, v3.address]);
+      expect(await voting.isRegistered(v1.address)).to.be.true;
+      expect(await voting.isRegistered(v2.address)).to.be.true;
+      expect(await voting.isRegistered(v3.address)).to.be.true;
+    });
+
+    it("Toplu kayıt sonrası totalVoters doğru olmalı", async function () {
+      const { voting, v1, v2 } = await loadFixture(freshDeploy);
+      await voting.batchRegisterVoters([v1.address, v2.address]);
+      expect(await voting.totalVoters()).to.equal(2n);
+    });
+
+    it("Toplu kayıt VotersBatchRegistered event yayınlamalı", async function () {
+      const { voting, v1, v2 } = await loadFixture(freshDeploy);
+      await expect(voting.batchRegisterVoters([v1.address, v2.address]))
+        .to.emit(voting, "VotersBatchRegistered")
+        .withArgs(2);
+    });
+
+    it("Admin olmayan kullanıcı batchRegisterVoters çağıramamalı", async function () {
+      const { voting, v1, v2 } = await loadFixture(freshDeploy);
+      await expect(
+        voting.connect(v1).batchRegisterVoters([v2.address])
+      ).to.be.revertedWith("Yalnizca yonetici bu islemi yapabilir");
+    });
+  });
+
+  // ─── getWinner & finalizeElection Testleri ─────────────────────────
+
+  describe("Kazanan Belirleme (getWinner & finalizeElection)", function () {
+    it("getWinner commit-reveal sonrası doğru kazananı döndürmeli", async function () {
+      const { voting, voter1, voter2, voter3, COMMIT_DURATION } =
+        await loadFixture(deployFixture);
+
+      const s1 = "secret1"; const s2 = "secret2"; const s3 = "secret3";
+      await voting.connect(voter1).commitVote(computeCommitment(0, s1, voter1.address));
+      await voting.connect(voter2).commitVote(computeCommitment(0, s2, voter2.address));
+      await voting.connect(voter3).commitVote(computeCommitment(1, s3, voter3.address));
+
+      await time.increase(COMMIT_DURATION + 1);
+      await voting.connect(voter1).revealVote(0, s1);
+      await voting.connect(voter2).revealVote(0, s2);
+      await voting.connect(voter3).revealVote(1, s3);
+
+      const [winnerId, winnerName, winnerVotes] = await voting.getWinner();
+      expect(winnerId).to.equal(0n);
+      expect(winnerName).to.equal("Aday X");
+      expect(winnerVotes).to.equal(2n);
+    });
+
+    it("finalizeElection reveal süresi bitmeden çağrılamaz", async function () {
+      const { voting } = await loadFixture(deployFixture);
+      await expect(voting.finalizeElection()).to.be.revertedWith(
+        "Reveal suresi henuz bitmedi"
+      );
+    });
+
+    it("finalizeElection reveal sonrası ElectionFinalized event yayınlamalı", async function () {
+      const { voting, voter1, COMMIT_DURATION, REVEAL_DURATION } =
+        await loadFixture(deployFixture);
+
+      const secret = "final";
+      await voting.connect(voter1).commitVote(computeCommitment(1, secret, voter1.address));
+      await time.increase(COMMIT_DURATION + 1);
+      await voting.connect(voter1).revealVote(1, secret);
+      await time.increase(REVEAL_DURATION + 1);
+
+      await expect(voting.finalizeElection())
+        .to.emit(voting, "ElectionFinalized")
+        .withArgs(1n, "Aday Y", 1n);
     });
   });
 });

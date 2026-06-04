@@ -1,28 +1,83 @@
 const hre = require("hardhat");
+const { ethers } = hre;
 const fs = require("fs");
 const path = require("path");
 
 /**
- * Her iki seçim sözleşmesini örnek verilerle deploy eder.
- * Deploy sonrası sözleşme adreslerini frontend/src/contracts/deployed-addresses.json
- * dosyasına yazar ve ABI dosyalarını kopyalar.
+ * Her üç seçim sözleşmesini örnek verilerle deploy eder.
+ *  1. DirectVoting      — Doğrudan oy verme (batchRegisterVoters kullanır)
+ *  2. CommitRevealVoting — Gizli oy verme (batchRegisterVoters kullanır)
+ *  3. MerkleVoting      — Merkle Tree eligibility (registerVoter yok!)
+ *
+ * Deploy sonrası sözleşme adresleri ve ABI dosyaları frontend'e kopyalanır.
  */
+
+// ─── Merkle Tree Yardımcı Fonksiyonları ─────────────────────────────────────
+
+/**
+ * OpenZeppelin StandardMerkleTree formatında leaf hash hesaplar.
+ * keccak256(keccak256(abi.encodePacked(address)))
+ */
+function computeLeaf(address) {
+  const innerHash = ethers.keccak256(
+    ethers.solidityPacked(["address"], [address])
+  );
+  return ethers.keccak256(ethers.solidityPacked(["bytes32"], [innerHash]));
+}
+
+/**
+ * Verilen adres listesinden Merkle root hesaplar.
+ * @param {string[]} addresses Seçmen adresleri
+ * @returns {string} Merkle root (bytes32)
+ */
+function buildMerkleRoot(addresses) {
+  if (addresses.length === 0) throw new Error("Adres listesi boş olamaz");
+
+  const leaves = addresses.map(computeLeaf);
+  leaves.sort(); // Deterministik tree için sırala
+
+  let layer = leaves;
+  while (layer.length > 1) {
+    const nextLayer = [];
+    for (let i = 0; i < layer.length; i += 2) {
+      if (i + 1 < layer.length) {
+        const [a, b] = layer[i] < layer[i + 1]
+          ? [layer[i], layer[i + 1]]
+          : [layer[i + 1], layer[i]];
+        nextLayer.push(
+          ethers.keccak256(ethers.solidityPacked(["bytes32", "bytes32"], [a, b]))
+        );
+      } else {
+        nextLayer.push(layer[i]);
+      }
+    }
+    layer = nextLayer;
+  }
+  return layer[0];
+}
+
+// ─── Ana Deploy Fonksiyonu ───────────────────────────────────────────────────
+
 async function main() {
-  const [admin, voter1, voter2, voter3] = await hre.ethers.getSigners();
+  const [admin, voter1, voter2, voter3] = await ethers.getSigners();
 
   console.log("═══════════════════════════════════════════════════════════");
-  console.log("  BlockVote — Sözleşme Deploy İşlemi");
+  console.log("  BlockVote — Sözleşme Deploy İşlemi (v2)");
   console.log("═══════════════════════════════════════════════════════════");
   console.log(`  Admin adresi: ${admin.address}`);
   console.log("");
 
-  // ─── DirectVoting Deploy ──────────────────────────────────────────
+  const voterAddresses = [voter1.address, voter2.address, voter3.address];
 
-  console.log("📦 DirectVoting sözleşmesi deploy ediliyor...");
+  // ─── 1. DirectVoting Deploy ──────────────────────────────────────────
 
-  const DirectVoting = await hre.ethers.getContractFactory("DirectVoting");
-  // 1 saat süre (3600 saniye)
-  const directVoting = await DirectVoting.deploy("Universite Ogrenci Temsilcisi Secimi", 3600);
+  console.log("📦 [1/3] DirectVoting sözleşmesi deploy ediliyor...");
+
+  const DirectVoting = await ethers.getContractFactory("DirectVoting");
+  const directVoting = await DirectVoting.deploy(
+    "Universite Ogrenci Temsilcisi Secimi",
+    3600
+  );
   await directVoting.waitForDeployment();
 
   const directAddress = await directVoting.getAddress();
@@ -30,30 +85,22 @@ async function main() {
 
   // Örnek adaylar ekle
   let tx;
-  tx = await directVoting.addCandidate("Ahmet Yilmaz");
-  await tx.wait();
-  tx = await directVoting.addCandidate("Elif Demir");
-  await tx.wait();
-  tx = await directVoting.addCandidate("Can Kaya");
-  await tx.wait();
+  tx = await directVoting.addCandidate("Ahmet Yilmaz"); await tx.wait();
+  tx = await directVoting.addCandidate("Elif Demir");   await tx.wait();
+  tx = await directVoting.addCandidate("Can Kaya");     await tx.wait();
   console.log("  📋 3 örnek aday eklendi.");
 
-  // Örnek seçmen kaydı
-  tx = await directVoting.registerVoter(voter1.address);
+  // Toplu seçmen kaydı (batchRegisterVoters — gas optimizasyonu)
+  tx = await directVoting.batchRegisterVoters(voterAddresses);
   await tx.wait();
-  tx = await directVoting.registerVoter(voter2.address);
-  await tx.wait();
-  tx = await directVoting.registerVoter(voter3.address);
-  await tx.wait();
-  console.log(`  👥 3 örnek seçmen kaydedildi.`);
+  console.log(`  👥 3 seçmen batchRegisterVoters ile tek tx'de kaydedildi.`);
   console.log("");
 
-  // ─── CommitRevealVoting Deploy ────────────────────────────────────
+  // ─── 2. CommitRevealVoting Deploy ─────────────────────────────────────
 
-  console.log("📦 CommitRevealVoting sözleşmesi deploy ediliyor...");
+  console.log("📦 [2/3] CommitRevealVoting sözleşmesi deploy ediliyor...");
 
-  const CommitRevealVoting = await hre.ethers.getContractFactory("CommitRevealVoting");
-  // Commit süresi: 30 dakika (1800 sn), Reveal süresi: 30 dakika (1800 sn)
+  const CommitRevealVoting = await ethers.getContractFactory("CommitRevealVoting");
   const commitRevealVoting = await CommitRevealVoting.deploy(
     "Gizli Oylama - Kulup Baskani Secimi",
     1800,
@@ -64,30 +111,51 @@ async function main() {
   const commitRevealAddress = await commitRevealVoting.getAddress();
   console.log(`  ✅ CommitRevealVoting deploy edildi: ${commitRevealAddress}`);
 
-  // Örnek adaylar ekle
-  tx = await commitRevealVoting.addCandidate("Zeynep Aksoy");
-  await tx.wait();
-  tx = await commitRevealVoting.addCandidate("Burak Celik");
-  await tx.wait();
+  tx = await commitRevealVoting.addCandidate("Zeynep Aksoy"); await tx.wait();
+  tx = await commitRevealVoting.addCandidate("Burak Celik");  await tx.wait();
   console.log("  📋 2 örnek aday eklendi.");
 
-  // Örnek seçmen kaydı
-  tx = await commitRevealVoting.registerVoter(voter1.address);
+  tx = await commitRevealVoting.batchRegisterVoters(voterAddresses);
   await tx.wait();
-  tx = await commitRevealVoting.registerVoter(voter2.address);
-  await tx.wait();
-  tx = await commitRevealVoting.registerVoter(voter3.address);
-  await tx.wait();
-  console.log(`  👥 3 örnek seçmen kaydedildi.`);
+  console.log(`  👥 3 seçmen batchRegisterVoters ile tek tx'de kaydedildi.`);
   console.log("");
 
-  // ─── Adresleri Dosyaya Yaz ────────────────────────────────────────
+  // ─── 3. MerkleVoting Deploy ───────────────────────────────────────────
+
+  console.log("📦 [3/3] MerkleVoting sözleşmesi deploy ediliyor...");
+
+  // Merkle root hesapla (off-chain — sadece 32 byte on-chain gidecek)
+  const merkleRoot = buildMerkleRoot(voterAddresses);
+  console.log(`  🌳 Merkle root hesaplandı: ${merkleRoot}`);
+  console.log(`  📊 ${voterAddresses.length} seçmen adresi → 32 byte on-chain`);
+
+  const MerkleVoting = await ethers.getContractFactory("MerkleVoting");
+  const merkleVoting = await MerkleVoting.deploy(
+    "Şeffaf Seçim - Merkle Eligibility",
+    3600,
+    merkleRoot
+  );
+  await merkleVoting.waitForDeployment();
+
+  const merkleAddress = await merkleVoting.getAddress();
+  console.log(`  ✅ MerkleVoting deploy edildi: ${merkleAddress}`);
+
+  tx = await merkleVoting.addCandidate("Mavi Parti"); await tx.wait();
+  tx = await merkleVoting.addCandidate("Yesil Parti"); await tx.wait();
+  console.log("  📋 2 örnek aday eklendi.");
+  console.log(`  💡 Not: MerkleVoting'de registerVoter çağrısı yok!`);
+  console.log(`         Seçmenler eligibility'lerini Merkle proof ile kanıtlar.`);
+  console.log("");
+
+  // ─── Adresleri Dosyaya Yaz ────────────────────────────────────────────
 
   const addresses = {
     DirectVoting: directAddress,
     CommitRevealVoting: commitRevealAddress,
+    MerkleVoting: merkleAddress,
+    merkleRoot: merkleRoot,
     admin: admin.address,
-    voters: [voter1.address, voter2.address, voter3.address],
+    voters: voterAddresses,
     network: "localhost",
     chainId: 31337,
     deployedAt: new Date().toISOString(),
@@ -102,7 +170,7 @@ async function main() {
   fs.writeFileSync(addressPath, JSON.stringify(addresses, null, 2));
   console.log(`📁 Sözleşme adresleri kaydedildi: ${addressPath}`);
 
-  // ─── ABI Kopyalama ────────────────────────────────────────────────
+  // ─── ABI Kopyalama ────────────────────────────────────────────────────
 
   console.log("📋 ABI dosyaları kopyalanıyor...");
   const copyScript = path.join(__dirname, "copy-artifacts.js");
@@ -110,13 +178,13 @@ async function main() {
 
   console.log("");
   console.log("═══════════════════════════════════════════════════════════");
-  console.log("  🎉 Deploy işlemi başarıyla tamamlandı!");
+  console.log("  🎉 Deploy işlemi başarıyla tamamlandı! (3 sözleşme)");
   console.log("═══════════════════════════════════════════════════════════");
   console.log("");
   console.log("  Sonraki adımlar:");
   console.log("  1. cd ../frontend && npm install");
   console.log("  2. npm run dev");
-  console.log("  3. MetaMask'ta Hardhat ağını ekleyin (http://127.0.0.1:8545, Chain ID: 31337)");
+  console.log("  3. MetaMask → Hardhat ağı: http://127.0.0.1:8545 (Chain ID: 31337)");
   console.log("");
 }
 

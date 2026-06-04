@@ -6,6 +6,12 @@ pragma solidity ^0.8.20;
  * @notice İki aşamalı (taahhüt + açıklama) gizlilik odaklı seçim sözleşmesi.
  *         Commit aşamasında seçmenler şifreli taahhüt gönderir,
  *         Reveal aşamasında taahhütlerini açarak oylarını saydırır.
+ *
+ * Geliştirmeler (v2):
+ *  - addCandidate: Seçim başladıktan sonra aday eklenemez.
+ *  - batchRegisterVoters: Tek transaction ile toplu seçmen kaydı (gas optimizasyonu).
+ *  - getWinner: Kazananı on-chain hesaplar.
+ *  - finalizeElection: ElectionFinalized event ile zincire kalıcı audit kaydı bırakır.
  */
 contract CommitRevealVoting {
     // ─── Veri Yapıları ────────────────────────────────────────────────
@@ -35,13 +41,17 @@ contract CommitRevealVoting {
     uint256 public totalVoters;
     uint256 public totalCommits;
     uint256 public totalReveals;
+    bool public candidatesLocked;
 
     // ─── Olaylar (Events) ────────────────────────────────────────────
 
+    event CandidatesLocked();
     event CandidateAdded(uint256 indexed id, string name);
     event VoterRegistered(address indexed voter);
+    event VotersBatchRegistered(uint256 count);
     event VoteCommitted(address indexed voter, bytes32 commitment);
     event VoteRevealed(address indexed voter, uint256 indexed candidateId);
+    event ElectionFinalized(uint256 indexed winnerId, string winnerName, uint256 winnerVotes);
 
     // ─── Değiştiriciler (Modifiers) ──────────────────────────────────
 
@@ -92,10 +102,11 @@ contract CommitRevealVoting {
     // ─── Yönetici Fonksiyonları ──────────────────────────────────────
 
     /**
-     * @notice Yeni aday ekler.
+     * @notice Yeni aday ekler. lockCandidates() çağrıldıktan sonra eklenemez.
      * @param _name Adayın ismi
      */
     function addCandidate(string memory _name) external onlyAdmin {
+        require(!candidatesLocked, "Adaylar kilitlendi, artik aday eklenemez");
         require(bytes(_name).length > 0, "Aday ismi bos olamaz");
         uint256 candidateId = candidates.length;
         candidates.push(Candidate(candidateId, _name, 0));
@@ -103,7 +114,18 @@ contract CommitRevealVoting {
     }
 
     /**
-     * @notice Seçmen adresini whitelist'e ekler.
+     * @notice Aday listesini kilitler. Seçim başlamadan önce admin çağırır.
+     *         Bu çağrıdan sonra addCandidate devre dışı kalır.
+     */
+    function lockCandidates() external onlyAdmin {
+        require(!candidatesLocked, "Adaylar zaten kilitli");
+        require(candidates.length > 0, "Kilitleme icin en az bir aday gerekli");
+        candidatesLocked = true;
+        emit CandidatesLocked();
+    }
+
+    /**
+     * @notice Tek bir seçmen adresini whitelist'e ekler.
      * @param _voter Kaydedilecek seçmen adresi
      */
     function registerVoter(address _voter) external onlyAdmin {
@@ -112,6 +134,26 @@ contract CommitRevealVoting {
         isRegistered[_voter] = true;
         totalVoters++;
         emit VoterRegistered(_voter);
+    }
+
+    /**
+     * @notice Birden fazla seçmeni tek bir transaction ile whitelist'e ekler.
+     *         Gas optimizasyonu: N ayrı transaction yerine tek transaction.
+     * @param _voters Kaydedilecek seçmen adresleri dizisi
+     */
+    function batchRegisterVoters(address[] calldata _voters) external onlyAdmin {
+        uint256 count = _voters.length;
+        require(count > 0, "En az bir adres gerekli");
+        for (uint256 i = 0; i < count; i++) {
+            address voter = _voters[i];
+            require(voter != address(0), "Gecersiz adres listede");
+            if (!isRegistered[voter]) {
+                isRegistered[voter] = true;
+                totalVoters++;
+                emit VoterRegistered(voter);
+            }
+        }
+        emit VotersBatchRegistered(count);
     }
 
     // ─── Seçmen Fonksiyonları ────────────────────────────────────────
@@ -193,5 +235,54 @@ contract CommitRevealVoting {
      */
     function hasElectionEnded() external view returns (bool) {
         return block.timestamp > revealEndTime;
+    }
+
+    /**
+     * @notice En fazla oy alan adayı (kazananı) döndürür.
+     *         Reveal aşaması bitmeden çağrılırsa anlık sonucu döndürür.
+     *         Beraberlik durumunda en düşük ID'li aday kazanır.
+     * @return winnerId   Kazanan adayın ID'si
+     * @return winnerName Kazanan adayın ismi
+     * @return winnerVotes Kazananın oy sayısı
+     */
+    function getWinner()
+        external
+        view
+        returns (
+            uint256 winnerId,
+            string memory winnerName,
+            uint256 winnerVotes
+        )
+    {
+        require(candidates.length > 0, "Aday listesi bos");
+        uint256 maxVotes = 0;
+        uint256 leaderId = 0;
+        for (uint256 i = 0; i < candidates.length; i++) {
+            if (candidates[i].voteCount > maxVotes) {
+                maxVotes = candidates[i].voteCount;
+                leaderId = i;
+            }
+        }
+        return (leaderId, candidates[leaderId].name, candidates[leaderId].voteCount);
+    }
+
+    /**
+     * @notice Seçimi sonuçlandırarak kazananı zincire kaydeder.
+     *         Reveal aşaması bittikten sonra admin tarafından çağrılır.
+     *         ElectionFinalized event yayınlar → kalıcı audit kaydı.
+     */
+    function finalizeElection() external onlyAdmin {
+        require(block.timestamp > revealEndTime, "Reveal suresi henuz bitmedi");
+        require(candidates.length > 0, "Aday listesi bos");
+
+        uint256 maxVotes = 0;
+        uint256 leaderId = 0;
+        for (uint256 i = 0; i < candidates.length; i++) {
+            if (candidates[i].voteCount > maxVotes) {
+                maxVotes = candidates[i].voteCount;
+                leaderId = i;
+            }
+        }
+        emit ElectionFinalized(leaderId, candidates[leaderId].name, candidates[leaderId].voteCount);
     }
 }
