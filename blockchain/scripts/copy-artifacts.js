@@ -11,7 +11,7 @@ const path = require("path");
 const ARTIFACTS_DIR = path.join(__dirname, "..", "artifacts", "contracts");
 const TARGET_DIR = path.join(__dirname, "..", "..", "frontend", "src", "contracts");
 
-const CONTRACT_NAMES = ["DirectVoting", "CommitRevealVoting"];
+const CONTRACT_NAMES = ["DirectVoting", "CommitRevealVoting", "MerkleVoting", "ZKVoting"];
 
 function main() {
   // Hedef klasörü oluştur

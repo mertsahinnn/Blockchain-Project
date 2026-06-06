@@ -4,10 +4,11 @@ const fs = require("fs");
 const path = require("path");
 
 /**
- * Her üç seçim sözleşmesini örnek verilerle deploy eder.
+ * Dört seçim sözleşmesini örnek verilerle deploy eder.
  *  1. DirectVoting      — Doğrudan oy verme (batchRegisterVoters kullanır)
  *  2. CommitRevealVoting — Gizli oy verme (batchRegisterVoters kullanır)
  *  3. MerkleVoting      — Merkle Tree eligibility (registerVoter yok!)
+ *  4. ZKVoting          — ZK-SNARK anonim oylama (Groth16 verifier)
  *
  * Deploy sonrası sözleşme adresleri ve ABI dosyaları frontend'e kopyalanır.
  */
@@ -147,12 +148,70 @@ async function main() {
   console.log(`         Seçmenler eligibility'lerini Merkle proof ile kanıtlar.`);
   console.log("");
 
+  // ─── 4. ZKVoting Deploy ───────────────────────────────────────────────────
+
+  console.log("📦 [4/4] ZKVoting sözleşmesi deploy ediliyor...");
+
+  // Groth16Verifier.sol mevcut mu kontrol et (zk-setup.js çalıştırıldı mı?)
+  let verifierAddress;
+  const groth16VerifierPath = path.join(__dirname, "..", "contracts", "Groth16Verifier.sol");
+
+  if (fs.existsSync(groth16VerifierPath)) {
+    console.log("  ✅ Groth16Verifier.sol bulundu (gerçek ZK verifier).");
+    const Groth16Verifier = await ethers.getContractFactory("Groth16Verifier");
+    const groth16Verifier = await Groth16Verifier.deploy();
+    await groth16Verifier.waitForDeployment();
+    verifierAddress = await groth16Verifier.getAddress();
+    console.log(`  ✅ Groth16Verifier deploy edildi: ${verifierAddress}`);
+  } else {
+    // Fallback: MockVerifierTrue (test/demo ortamı)
+    console.log("  ⚠️  Groth16Verifier.sol bulunamadı. Önce 'node scripts/zk-setup.js' çalıştırın.");
+    console.log("  🔄 Geçici olarak MockVerifierTrue kullanılıyor (demo mod)...");
+    const MockVerifierTrue = await ethers.getContractFactory("MockVerifierTrue");
+    const mockVerifier = await MockVerifierTrue.deploy();
+    await mockVerifier.waitForDeployment();
+    verifierAddress = await mockVerifier.getAddress();
+    console.log(`  🧹 MockVerifierTrue deploy edildi: ${verifierAddress}`);
+  }
+
+  // Başlangıç Merkle root
+  let zkInitialRoot = 1n;
+  const voterSecretsPath = path.join(__dirname, "..", "..", "frontend", "src", "contracts", "voter-secrets.json");
+  if (fs.existsSync(voterSecretsPath)) {
+    const secretsData = JSON.parse(fs.readFileSync(voterSecretsPath, "utf-8"));
+    if (secretsData.merkleRoot) {
+      zkInitialRoot = BigInt(secretsData.merkleRoot);
+      console.log(`  🌳 ZK Merkle root okundu: ${zkInitialRoot.toString().slice(0, 20)}...`);
+    }
+  }
+
+  const ZKVoting = await ethers.getContractFactory("ZKVoting");
+  const zkVoting = await ZKVoting.deploy(
+    "ZK-SNARK Anonim Secim",
+    3600,
+    verifierAddress,
+    zkInitialRoot
+  );
+  await zkVoting.waitForDeployment();
+
+  const zkAddress = await zkVoting.getAddress();
+  console.log(`  ✅ ZKVoting deploy edildi: ${zkAddress}`);
+
+  tx = await zkVoting.addCandidate("Aday Alpha"); await tx.wait();
+  tx = await zkVoting.addCandidate("Aday Beta");  await tx.wait();
+  tx = await zkVoting.addCandidate("Aday Gamma"); await tx.wait();
+  tx = await zkVoting.lockCandidates();            await tx.wait();
+  console.log("  📋 3 örnek aday eklendi ve kilitlendi.");
+  console.log(`  🔐 ZK proof olmadan oy kullanılamaz!`);
+  console.log("");
+
   // ─── Adresleri Dosyaya Yaz ────────────────────────────────────────────
 
   const addresses = {
     DirectVoting: directAddress,
     CommitRevealVoting: commitRevealAddress,
     MerkleVoting: merkleAddress,
+    ZKVoting: zkAddress,
     merkleRoot: merkleRoot,
     admin: admin.address,
     voters: voterAddresses,
@@ -185,6 +244,10 @@ async function main() {
   console.log("  1. cd ../frontend && npm install");
   console.log("  2. npm run dev");
   console.log("  3. MetaMask → Hardhat ağı: http://127.0.0.1:8545 (Chain ID: 31337)");
+  console.log("");
+  console.log("  ZK-SNARK için ek adımlar:");
+  console.log("  4. node scripts/zk-setup.js    (Devre derleme + trusted setup)");
+  console.log("  5. node scripts/generate-merkle.js  (Seçmen commitment üretimi)");
   console.log("");
 }
 

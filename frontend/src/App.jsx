@@ -11,7 +11,9 @@ import ConnectScreen from "./components/ConnectScreen";
 import AdminPanel from "./components/AdminPanel";
 import DirectVotingPanel from "./components/DirectVotingPanel";
 import CommitRevealPanel from "./components/CommitRevealPanel";
+import ZKVotingPanel from "./components/ZKVotingPanel";
 import ResultsPanel from "./components/ResultsPanel";
+import { getZKVotingContract } from "./services/web3";
 
 /**
  * Ana uygulama bileşeni — Cüzdan yönetimi, sekme yönlendirmesi ve bileşen düzenleme.
@@ -113,6 +115,18 @@ export default function App() {
             refreshKey={refreshKey}
           />
         );
+      case "zkvoting": {
+        const zkContract = getZKVotingContract(signer);
+        return (
+          <ZKVotingPanel
+            contract={zkContract}
+            account={address}
+            isAdmin={isAdmin}
+            candidates={[]}
+            onRefresh={handleRefresh}
+          />
+        );
+      }
       case "results":
         return <ResultsPanel signer={signer} refreshKey={refreshKey} />;
       default:

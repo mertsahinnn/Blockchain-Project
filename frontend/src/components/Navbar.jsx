@@ -42,6 +42,12 @@ export default function Navbar({
             🔐 Commit-Reveal
           </button>
           <button
+            className={`tab tab-zk ${activeTab === "zkvoting" ? "active" : ""}`}
+            onClick={() => onTabChange("zkvoting")}
+          >
+            ⚡ ZK-SNARK
+          </button>
+          <button
             className={`tab ${activeTab === "results" ? "active" : ""}`}
             onClick={() => onTabChange("results")}
           >

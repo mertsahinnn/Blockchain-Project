@@ -7,6 +7,7 @@ import { ethers } from "ethers";
 // ─── ABI ve Adres İçe Aktarımı ─────────────────────────────────────────
 import DirectVotingABI from "../contracts/DirectVoting.json";
 import CommitRevealVotingABI from "../contracts/CommitRevealVoting.json";
+import ZKVotingABI from "../contracts/ZKVoting.json";
 import deployedAddresses from "../contracts/deployed-addresses.json";
 
 // ─── MetaMask Bağlantısı ────────────────────────────────────────────────
@@ -70,6 +71,17 @@ export function getCommitRevealVotingContract(signerOrProvider) {
   return new ethers.Contract(
     deployedAddresses.CommitRevealVoting,
     CommitRevealVotingABI.abi,
+    signerOrProvider
+  );
+}
+
+/**
+ * ZKVoting sözleşme örneklerini döndürür (ZK-SNARK anonim oylama).
+ */
+export function getZKVotingContract(signerOrProvider) {
+  return new ethers.Contract(
+    deployedAddresses.ZKVoting,
+    ZKVotingABI.abi,
     signerOrProvider
   );
 }

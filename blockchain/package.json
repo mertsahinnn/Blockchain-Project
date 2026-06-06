@@ -6,9 +6,12 @@
     "compile": "npx hardhat compile",
     "test": "npx hardhat test",
     "test:gas": "REPORT_GAS=true npx hardhat test",
+    "test:zk": "npx hardhat test test/ZKVoting.test.js",
     "node": "npx hardhat node",
     "deploy": "npx hardhat run scripts/deploy.js --network localhost",
-    "copy-abi": "node scripts/copy-artifacts.js"
+    "copy-abi": "node scripts/copy-artifacts.js",
+    "zk:setup": "node scripts/zk-setup.js",
+    "zk:merkle": "node scripts/generate-merkle.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
@@ -16,6 +19,9 @@
     "hardhat-gas-reporter": "^1.0.8"
   },
   "dependencies": {
-    "@openzeppelin/contracts": "^5.6.1"
+    "@openzeppelin/contracts": "^5.6.1",
+    "circomlib": "^2.0.5",
+    "circomlibjs": "^0.1.7",
+    "snarkjs": "^0.7.6"
   }
 }

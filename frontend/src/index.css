@@ -786,3 +786,529 @@ body::before {
 .slide-up:nth-child(3) { animation-delay: 160ms; }
 .slide-up:nth-child(4) { animation-delay: 240ms; }
 .slide-up:nth-child(5) { animation-delay: 320ms; }
+
+/* ─── Input (generic) ───────────────────────────────────────────────── */
+.input {
+  padding: 10px 14px;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  transition: border-color var(--transition-fast);
+  outline: none;
+  width: 100%;
+}
+.input:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ZK-SNARK Panel Stilleri
+   Mor-Cyan tema, parlayan efektler, adım göstergeleri
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --zk-primary:  #a855f7;
+  --zk-secondary: #06b6d4;
+  --zk-glow: rgba(168, 85, 247, 0.3);
+  --zk-gradient: linear-gradient(135deg, #a855f7 0%, #06b6d4 100%);
+  --zk-bg: rgba(168, 85, 247, 0.04);
+  --zk-border: rgba(168, 85, 247, 0.2);
+}
+
+/* ── ZK Panel kapsayıcı ─────────────────────────────────────────────── */
+.zk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: fadeIn 0.4s ease;
+}
+
+/* ── ZK Başlık ──────────────────────────────────────────────────────── */
+.zk-header {
+  text-align: center;
+  padding: 40px 24px 32px;
+  background: var(--zk-bg);
+  border: 1px solid var(--zk-border);
+  border-radius: var(--radius-xl);
+  backdrop-filter: var(--blur-glass);
+  position: relative;
+  overflow: hidden;
+}
+
+.zk-header::before {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.zk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--zk-primary);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.zk-icon {
+  font-size: 1rem;
+  animation: zk-pulse 2s ease-in-out infinite;
+}
+
+@keyframes zk-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.5) drop-shadow(0 0 8px rgba(168, 85, 247, 0.8)); }
+}
+
+.zk-header h2 {
+  font-size: 2rem;
+  font-weight: 800;
+  background: var(--zk-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+}
+
+.zk-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.zk-stats {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  margin-top: 24px;
+}
+
+.zk-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.zk-stat-num {
+  font-size: 2rem;
+  font-weight: 800;
+  background: var(--zk-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.zk-stat-lbl {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ── Kavram Kartı ───────────────────────────────────────────────────── */
+.zk-concept-card {
+  background: var(--bg-card);
+  border: 1px solid var(--zk-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  backdrop-filter: var(--blur-glass);
+}
+
+.zk-concept-card h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: var(--zk-primary);
+}
+
+.zk-steps-overview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.zk-step-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.zk-step-dot .dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--zk-gradient);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 12px var(--zk-glow);
+}
+
+.zk-step-dot span:last-child {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.zk-step-arrow {
+  color: var(--text-muted);
+  font-size: 1.2rem;
+  margin-bottom: 18px;
+}
+
+.zk-concept-note {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  padding: 12px 16px;
+  background: rgba(168, 85, 247, 0.05);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--zk-primary);
+}
+
+.zk-concept-note code {
+  background: rgba(168, 85, 247, 0.15);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  color: var(--zk-primary);
+}
+
+/* ── ZK Sekmeler ────────────────────────────────────────────────────── */
+.zk-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-glass);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--zk-border);
+}
+
+.zk-tab {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.zk-tab:hover { color: var(--text-primary); }
+
+.zk-tab.active {
+  background: var(--zk-gradient);
+  color: #fff;
+  box-shadow: 0 0 16px var(--zk-glow);
+}
+
+/* ── ZK Navbar Tab ──────────────────────────────────────────────────── */
+.tab.tab-zk.active {
+  background: var(--zk-gradient) !important;
+  box-shadow: 0 0 16px var(--zk-glow);
+}
+
+/* ── Status Mesajı ──────────────────────────────────────────────────── */
+.zk-status {
+  padding: 14px 20px;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  animation: fadeIn 0.3s ease;
+}
+
+.zk-status-info    { background: rgba(6, 182, 212, 0.1);  border: 1px solid rgba(6, 182, 212, 0.3);  color: #06b6d4; }
+.zk-status-success { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: var(--accent-success); }
+.zk-status-error   { background: rgba(239, 68, 68, 0.1);  border: 1px solid rgba(239, 68, 68, 0.3);  color: var(--accent-danger); }
+
+/* ── ZK Section ─────────────────────────────────────────────────────── */
+.zk-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  backdrop-filter: var(--blur-glass);
+}
+
+.zk-section h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.zk-section-desc {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* ── Commitment Result ──────────────────────────────────────────────── */
+.zk-commitment-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zk-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.zk-code {
+  font-family: "Courier New", monospace;
+  font-size: 0.8rem;
+  word-break: break-all;
+  color: var(--zk-secondary);
+  background: rgba(6, 182, 212, 0.05);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(6, 182, 212, 0.2);
+  display: block;
+}
+
+.btn-copy {
+  align-self: flex-start;
+  padding: 6px 12px;
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid var(--zk-border);
+  border-radius: var(--radius-sm);
+  color: var(--zk-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.btn-copy:hover {
+  background: rgba(168, 85, 247, 0.2);
+}
+
+.zk-warning {
+  padding: 12px 16px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  color: var(--accent-warning);
+}
+
+/* ── File Upload ────────────────────────────────────────────────────── */
+.zk-file-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.zk-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ── Loaded Secret ──────────────────────────────────────────────────── */
+.zk-loaded-secret {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  color: var(--accent-success);
+}
+
+.zk-check { font-size: 1.1rem; }
+
+.zk-voted-badge {
+  margin-left: auto;
+  padding: 3px 10px;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* ── Candidate Grid ─────────────────────────────────────────────────── */
+.zk-candidates h4 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.zk-candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.zk-candidate-card {
+  position: relative;
+  padding: 16px;
+  background: var(--bg-glass);
+  border: 2px solid var(--border-glass);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.zk-candidate-card:hover {
+  border-color: var(--zk-border);
+  background: var(--zk-bg);
+  transform: translateY(-2px);
+}
+
+.zk-candidate-card.selected {
+  border-color: var(--zk-primary);
+  background: rgba(168, 85, 247, 0.1);
+  box-shadow: 0 0 16px var(--zk-glow);
+}
+
+.zk-cand-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.zk-candidate-card.selected .zk-cand-num {
+  background: var(--zk-gradient);
+  color: #fff;
+  border-color: transparent;
+}
+
+.zk-cand-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.zk-cand-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 0.9rem;
+  color: var(--zk-primary);
+}
+
+/* ── ZK Vote Button ─────────────────────────────────────────────────── */
+.btn-zk {
+  background: var(--zk-gradient) !important;
+  color: #fff !important;
+  font-size: 1rem;
+  padding: 14px 28px;
+}
+
+.btn-glow {
+  box-shadow: 0 0 20px var(--zk-glow);
+  transition: all var(--transition-base);
+}
+
+.btn-glow:hover:not(:disabled) {
+  box-shadow: 0 0 32px var(--zk-glow), 0 4px 20px rgba(168, 85, 247, 0.4);
+  transform: translateY(-2px);
+}
+
+/* ── TX Hash ────────────────────────────────────────────────────────── */
+.zk-tx {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  background: rgba(6, 182, 212, 0.05);
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(6, 182, 212, 0.15);
+}
+
+.zk-tx code {
+  color: var(--zk-secondary);
+  font-family: monospace;
+}
+
+/* ── Admin Section ──────────────────────────────────────────────────── */
+.zk-admin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zk-input-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.zk-input-row .input {
+  flex: 1;
+}
+
+.zk-code-block {
+  padding: 14px 16px;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-glass);
+  font-family: "Courier New", monospace;
+  font-size: 0.85rem;
+  color: var(--zk-secondary);
+  line-height: 1.8;
+}
+
+/* ── Voter & Admin sections ─────────────────────────────────────────── */
+.zk-voter-section,
+.zk-admin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: fadeIn 0.3s ease;
+}
+

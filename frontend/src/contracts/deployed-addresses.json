@@ -1,6 +1,9 @@
 {
-  "DirectVoting": "0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82",
-  "CommitRevealVoting": "0xc6e7DF5E7b4f2A278906862b61205850344D4e7d",
+  "DirectVoting": "0x2bdCC0de6bE1f7D2ee689a0342D76F52E8EFABa3",
+  "CommitRevealVoting": "0xcbEAF3BDe82155F56486Fb5a1072cb8baAf547cc",
+  "MerkleVoting": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe",
+  "ZKVoting": "0x04C89607413713Ec9775E14b954286519d836FEf",
+  "merkleRoot": "0xcaf9160f0a88dba0ef0ac4cd38cce10a09236d03652fe4866322dacfc0223d00",
   "admin": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "voters": [
     "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
@@ -9,5 +12,5 @@
   ],
   "network": "localhost",
   "chainId": 31337,
-  "deployedAt": "2026-05-29T11:05:51.978Z"
+  "deployedAt": "2026-06-06T16:02:37.828Z"
 }
